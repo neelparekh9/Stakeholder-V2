@@ -1,0 +1,28 @@
+services:
+  # Python Backend Service
+  - type: web
+    name: ai-negotiator-api
+    env: python
+    rootDir: ai_backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT ai_negotiator_api_cors:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.9.13
+      - key: PORT
+        value: 10000
+    plan: free
+
+  # Node.js Frontend/Middleware Service
+  - type: web
+    name: virtual-agent-frontend
+    env: node
+    rootDir: integrated_virtual_agent
+    buildCommand: rm -rf node_modules package-lock.json && npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 20.0.0
+      - key: PORT
+        value: 3000
+    plan: free

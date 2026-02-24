@@ -1,0 +1,12 @@
+Flask
+Flask-Cors
+gunicorn
+openai
+langchain
+langchain-openai
+langchain-core
+networkx
+python-dotenv
+requests
+regex
+tiktoken

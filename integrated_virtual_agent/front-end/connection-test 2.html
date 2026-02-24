@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connection Diagnostic Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: #fafafa;
+        }
+        .test-item {
+            margin: 15px 0;
+            padding: 15px;
+            background: white;
+            border-left: 4px solid #ccc;
+            border-radius: 4px;
+        }
+        .test-item.passing {
+            border-left-color: #4CAF50;
+        }
+        .test-item.failing {
+            border-left-color: #f44336;
+        }
+        .test-item.testing {
+            border-left-color: #ff9800;
+        }
+        .status {
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .status.pass {
+            color: #4CAF50;
+        }
+        .status.fail {
+            color: #f44336;
+        }
+        .status.testing {
+            color: #ff9800;
+        }
+        .details {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .summary {
+            margin-top: 30px;
+            padding: 20px;
+            background: #e3f2fd;
+            border-radius: 5px;
+            border-left: 4px solid #2196F3;
+        }
+        .error {
+            color: #f44336;
+            margin-top: 5px;
+        }
+        .success {
+            color: #4CAF50;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Connection Diagnostic Test</h1>
+        <p>This page tests all connections in the application stack.</p>
+        
+        <button id="runAllTests" onclick="runAllTests()">Run All Tests</button>
+        <button onclick="location.reload()">Refresh Page</button>
+        
+        <div class="test-section">
+            <h2>Test 1: Frontend → Node.js Server</h2>
+            <div id="test1" class="test-item">
+                <span class="status">⏳</span>
+                <span>Testing connection to Node.js server...</span>
+                <div class="details" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>Test 2: Node.js Server → Flask Backend</h2>
+            <div id="test2" class="test-item">
+                <span class="status">⏳</span>
+                <span>Testing Node.js to Flask connection...</span>
+                <div class="details" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>Test 3: Full Chain (Frontend → Node.js → Flask)</h2>
+            <div id="test3" class="test-item">
+                <span class="status">⏳</span>
+                <span>Testing full request chain...</span>
+                <div class="details" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>Test 4: Flask API Direct Health Check</h2>
+            <div id="test4" class="test-item">
+                <span class="status">⏳</span>
+                <span>Testing direct Flask API connection...</span>
+                <div class="details" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>Test 5: End-to-End Request</h2>
+            <div id="test5" class="test-item">
+                <span class="status">⏳</span>
+                <span>Testing complete request flow...</span>
+                <div class="details" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div id="summary" class="summary" style="display:none;">
+            <h2>Test Summary</h2>
+            <div id="summaryContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const testResults = {
+            test1: null,
+            test2: null,
+            test3: null,
+            test4: null,
+            test5: null
+        };
+
+        function updateTestStatus(testId, status, message, details = null) {
+            const testElement = document.getElementById(testId);
+            const statusElement = testElement.querySelector('.status');
+            const messageElement = testElement.querySelector('span:not(.status)');
+            const detailsElement = testElement.querySelector('.details');
+            
+            testElement.className = 'test-item';
+            
+            if (status === 'pass') {
+                statusElement.textContent = '✓';
+                statusElement.className = 'status pass';
+                testElement.classList.add('passing');
+                messageElement.textContent = message;
+            } else if (status === 'fail') {
+                statusElement.textContent = '✗';
+                statusElement.className = 'status fail';
+                testElement.classList.add('failing');
+                messageElement.textContent = message;
+            } else {
+                statusElement.textContent = '⏳';
+                statusElement.className = 'status testing';
+                testElement.classList.add('testing');
+                messageElement.textContent = message;
+            }
+            
+            if (details) {
+                detailsElement.textContent = JSON.stringify(details, null, 2);
+                detailsElement.style.display = 'block';
+            }
+        }
+
+        async function test1_FrontendToNode() {
+            updateTestStatus('test1', 'testing', 'Testing connection to Node.js server...');
+            
+            try {
+                const response = await fetch('/Interaction/backend-status', {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    testResults.test1 = { success: true, data };
+                    updateTestStatus('test1', 'pass', 
+                        `✓ Connected to Node.js server (Port 3000)`, data);
+                    return true;
+                } else {
+                    const errorText = await response.text();
+                    testResults.test1 = { success: false, error: `HTTP ${response.status}: ${errorText}` };
+                    updateTestStatus('test1', 'fail', 
+                        `✗ Failed to connect to Node.js server: HTTP ${response.status}`, 
+                        { status: response.status, error: errorText });
+                    return false;
+                }
+            } catch (error) {
+                testResults.test1 = { success: false, error: error.message };
+                updateTestStatus('test1', 'fail', 
+                    `✗ Cannot reach Node.js server: ${error.message}`, 
+                    { error: error.message, type: error.name });
+                return false;
+            }
+        }
+
+        async function test2_NodeToFlask() {
+            updateTestStatus('test2', 'testing', 'Testing Node.js to Flask connection...');
+            
+            try {
+                const response = await fetch('/Interaction/backend-status?check=true', {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const isConnected = data.connected === true;
+                    testResults.test2 = { success: isConnected, data };
+                    
+                    if (isConnected) {
+                        updateTestStatus('test2', 'pass', 
+                            `✓ Node.js can reach Flask backend (Port 5000)`, data);
+                    } else {
+                        updateTestStatus('test2', 'fail', 
+                            `✗ Node.js cannot reach Flask backend: ${data.lastError || 'Unknown error'}`, data);
+                    }
+                    return isConnected;
+                } else {
+                    const errorText = await response.text();
+                    testResults.test2 = { success: false, error: `HTTP ${response.status}` };
+                    updateTestStatus('test2', 'fail', 
+                        `✗ Failed to check Node.js → Flask status: HTTP ${response.status}`, 
+                        { status: response.status, error: errorText });
+                    return false;
+                }
+            } catch (error) {
+                testResults.test2 = { success: false, error: error.message };
+                updateTestStatus('test2', 'fail', 
+                    `✗ Error checking Node.js → Flask: ${error.message}`, 
+                    { error: error.message });
+                return false;
+            }
+        }
+
+        async function test3_FullChain() {
+            updateTestStatus('test3', 'testing', 'Testing full request chain...');
+            
+            try {
+                // Test a simple handshake through the chain
+                const response = await fetch('/Interaction/backend-check', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ test: true })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const isConnected = data.result?.success === true;
+                    testResults.test3 = { success: isConnected, data };
+                    
+                    if (isConnected) {
+                        updateTestStatus('test3', 'pass', 
+                            `✓ Full chain working: Frontend → Node.js → Flask`, data);
+                    } else {
+                        updateTestStatus('test3', 'fail', 
+                            `✗ Full chain broken: ${data.result?.error || 'Unknown error'}`, data);
+                    }
+                    return isConnected;
+                } else {
+                    const errorText = await response.text();
+                    testResults.test3 = { success: false, error: `HTTP ${response.status}` };
+                    updateTestStatus('test3', 'fail', 
+                        `✗ Full chain test failed: HTTP ${response.status}`, 
+                        { status: response.status, error: errorText });
+                    return false;
+                }
+            } catch (error) {
+                testResults.test3 = { success: false, error: error.message };
+                updateTestStatus('test3', 'fail', 
+                    `✗ Full chain test error: ${error.message}`, 
+                    { error: error.message });
+                return false;
+            }
+        }
+
+        async function test4_FlaskDirect() {
+            updateTestStatus('test4', 'testing', 'Testing direct Flask API connection...');
+            
+            try {
+                // Try to connect directly to Flask (this will fail if CORS is blocking, but we can see the attempt)
+                const response = await fetch('http://localhost:5000/health', {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    testResults.test4 = { success: true, data };
+                    updateTestStatus('test4', 'pass', 
+                        `✓ Can reach Flask API directly from browser`, data);
+                    return true;
+                } else {
+                    const errorText = await response.text();
+                    testResults.test4 = { success: false, error: `HTTP ${response.status}` };
+                    updateTestStatus('test4', 'fail', 
+                        `✗ Flask API returned error: HTTP ${response.status}`, 
+                        { status: response.status, error: errorText });
+                    return false;
+                }
+            } catch (error) {
+                // This is expected if CORS is blocking direct browser access
+                testResults.test4 = { success: false, error: error.message, note: 'CORS may be blocking direct access' };
+                updateTestStatus('test4', 'fail', 
+                    `✗ Cannot reach Flask directly (may be CORS): ${error.message}`, 
+                    { error: error.message, note: 'This is normal - Flask should be accessed through Node.js' });
+                return false;
+            }
+        }
+
+        async function test5_EndToEnd() {
+            updateTestStatus('test5', 'testing', 'Testing complete request flow...');
+            
+            try {
+                // Test a real interaction request
+                const response = await fetch('/Interaction/1', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userInput: 'Test connection - please respond if you can hear me'
+                    })
+                });
+                
+                if (response.ok) {
+                    const contentType = response.headers.get('Content-Type');
+                    let responseData = null;
+                    
+                    if (contentType && contentType.includes('application/json')) {
+                        // Try to read as JSON first
+                        try {
+                            responseData = await response.json();
+                        } catch (e) {
+                            // If it's a stream, we can't easily read it here
+                            responseData = { note: 'Response is streamed, cannot parse here' };
+                        }
+                    } else {
+                        // It's a stream
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let chunks = [];
+                        let done = false;
+                        
+                        while (!done) {
+                            const { value, done: streamDone } = await reader.read();
+                            done = streamDone;
+                            if (value) {
+                                chunks.push(decoder.decode(value, { stream: true }));
+                            }
+                        }
+                        
+                        responseData = {
+                            note: 'Streamed response received',
+                            chunks: chunks.length,
+                            firstChunk: chunks[0]?.substring(0, 200) || 'No data'
+                        };
+                    }
+                    
+                    testResults.test5 = { success: true, data: responseData };
+                    updateTestStatus('test5', 'pass', 
+                        `✓ End-to-end request successful`, responseData);
+                    return true;
+                } else {
+                    const errorText = await response.text();
+                    testResults.test5 = { success: false, error: `HTTP ${response.status}` };
+                    updateTestStatus('test5', 'fail', 
+                        `✗ End-to-end request failed: HTTP ${response.status}`, 
+                        { status: response.status, error: errorText });
+                    return false;
+                }
+            } catch (error) {
+                testResults.test5 = { success: false, error: error.message };
+                updateTestStatus('test5', 'fail', 
+                    `✗ End-to-end request error: ${error.message}`, 
+                    { error: error.message });
+                return false;
+            }
+        }
+
+        async function runAllTests() {
+            document.getElementById('runAllTests').disabled = true;
+            document.getElementById('summary').style.display = 'none';
+            
+            console.log('Starting all connection tests...');
+            
+            const results = {
+                test1: await test1_FrontendToNode(),
+                test2: await test2_NodeToFlask(),
+                test3: await test3_FullChain(),
+                test4: await test4_FlaskDirect(),
+                test5: await test5_EndToEnd()
+            };
+            
+            // Show summary
+            const passed = Object.values(results).filter(r => r === true).length;
+            const total = Object.keys(results).length;
+            const allPassed = passed === total;
+            
+            const summaryContent = document.getElementById('summaryContent');
+            summaryContent.innerHTML = `
+                <h3>Results: ${passed}/${total} tests passed</h3>
+                <ul>
+                    <li>Frontend → Node.js: ${results.test1 ? '✓ PASS' : '✗ FAIL'}</li>
+                    <li>Node.js → Flask: ${results.test2 ? '✓ PASS' : '✗ FAIL'}</li>
+                    <li>Full Chain: ${results.test3 ? '✓ PASS' : '✗ FAIL'}</li>
+                    <li>Flask Direct: ${results.test4 ? '✓ PASS' : '✗ FAIL (expected if CORS enabled)'}</li>
+                    <li>End-to-End: ${results.test5 ? '✓ PASS' : '✗ FAIL'}</li>
+                </ul>
+                ${allPassed 
+                    ? '<p class="success"><strong>✓ All critical tests passed! Your connection is working.</strong></p>'
+                    : '<p class="error"><strong>✗ Some tests failed. Check the details above for more information.</strong></p>'}
+            `;
+            
+            document.getElementById('summary').style.display = 'block';
+            document.getElementById('runAllTests').disabled = false;
+            
+            console.log('Test results:', testResults);
+        }
+
+        // Auto-run tests on page load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>
+
