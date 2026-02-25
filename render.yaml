@@ -34,5 +34,4 @@ services:
           type: web
           name: ai-backend
           property: host
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
       # REMINDER: OPENAI_API_KEY must be added manually in the Render Dashboard
