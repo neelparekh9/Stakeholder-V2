@@ -69,6 +69,30 @@ export async function characterAudio(audio, emoji) {
   }
 }
 
+// Interruption function: immediately stops the agent from speaking
+export function stopAgentSpeech() {
+  if (head) {
+    try {
+      head.stopSpeaking();
+    } catch (e) {
+      console.error("Error stopping speech:", e);
+    }
+  }
+}
+
+// Check if agent is currently speaking or has queued audio
+export function isAgentSpeaking() {
+  if (!head) return false;
+  return head.isSpeaking || (head.audioQueue && head.audioQueue.length > 0) || (head.speechQueue && head.speechQueue.length > 0);
+}
+
+// Resume the internal AudioContext on user gesture
+export function resumeAgentAudioContext() {
+  if (head && head.audioCtx && head.audioCtx.state === 'suspended') {
+    head.audioCtx.resume().catch(e => console.warn("Could not resume agent audio state:", e));
+  }
+}
+
 // for streaming audio, waits for current audio to finish
 export async function characterAudioQueue(audio, emoji) {
   try {

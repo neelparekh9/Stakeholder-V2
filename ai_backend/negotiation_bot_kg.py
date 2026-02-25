@@ -32,10 +32,14 @@ INITIAL_TIMELINE_MONTHS = 2
 
 # Load environment variables for LLM credentials / API base.
 load_dotenv()
-api_key = os.getenv("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY1")
-api_base = os.getenv("LITELLM_API_BASE")
 use_litellm = os.getenv("LITELLM_ENABLED", "").lower() in {"1", "true", "yes"}
+api_base = os.getenv("LITELLM_API_BASE")
 model_name = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+
+if use_litellm:
+    api_key = os.getenv("OPENAI_API_KEY1") or os.getenv("OPENAI_API_KEY")
+else:
+    api_key = os.getenv("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY1")
 
 if not api_key:
     print("Error: OPENAI_API_KEY environment variable not set.")

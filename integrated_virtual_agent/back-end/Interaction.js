@@ -245,12 +245,14 @@ router.post("/:nodeId", async (req, res, next) => {
     const additionalData = req.body || {};
     const userMessage = additionalData.userInput; // The user\'s message to send to the AI
     const sessionId = req.session?.id || "default-session"; // Use express-session\'s session ID or fallback
+    const generationId = additionalData.generationId || null; // Track generational dialogue to abort old streams
 
     console.log(`[STEP 4: NODE.JS] Request details:`, {
         nodeId: nodeId,
         userMessage: userMessage,
         userMessageLength: userMessage?.length || 0,
         sessionId: sessionId,
+        generationId: generationId,
         body: req.body,
         headers: req.headers
     });
@@ -286,12 +288,20 @@ router.post("/:nodeId", async (req, res, next) => {
         });
 
         const requestController = new AbortController();
+        let isTimeout = false;
         const requestTimeout = setTimeout(() => {
-            console.error("=".repeat(80));
-            console.error(`[STEP 5: NODE.JS] ❌ TIMEOUT: Request to Flask timed out after 30 seconds!`);
-            console.error("=".repeat(80));
+            isTimeout = true;
+            console.log(`[STEP 5: NODE.JS] ⏱️ Request timeout reached after 30s!`);
             requestController.abort();
         }, 30000); // 30 second timeout
+
+        // Listen for client aborts (e.g. barge-in)
+        req.on('close', () => {
+            if (req.socket && req.socket.destroyed) {
+                console.log(`[STEP 5: NODE.JS] 🛑 Client closed TCP socket. Aborting Flask fetch for generation: ${generationId}`);
+                requestController.abort();
+            }
+        });
 
         let aiResponse;
         try {
@@ -318,7 +328,11 @@ router.post("/:nodeId", async (req, res, next) => {
             console.error(`[STEP 5: NODE.JS] Error stack:`, fetchError.stack);
             console.error("=".repeat(80));
             if (fetchError.name === 'AbortError') {
-                throw new Error(`Request to AI Negotiator API timed out after 30 seconds`);
+                if (isTimeout) {
+                    throw new Error(`Request to AI Negotiator API timed out after 30 seconds`);
+                } else {
+                    throw new Error(`Request to AI Negotiator API aborted by client`);
+                }
             }
             throw fetchError;
         }
@@ -376,7 +390,8 @@ router.post("/:nodeId", async (req, res, next) => {
             dialogue: dialogue,
             wholeDialogue: dialogue,
             input: { nextNode: nodeId + 1 }, // Adjust nextNode logic as needed for AI-driven flow
-            options: [] // AI agent will determine options or just free text input
+            options: [], // AI agent will determine options or just free text input
+            generationId: generationId
         }, true);
 
         console.log(`[STEP 6: NODE.JS] ✓ First chunk processed, writing to response...`);
@@ -393,7 +408,8 @@ router.post("/:nodeId", async (req, res, next) => {
                 dialogue: dialogue,
                 wholeDialogue: dialogue,
                 input: { nextNode: nodeId + 1 },
-                options: []
+                options: [],
+                generationId: generationId
             }, false);
         });
 
@@ -416,7 +432,8 @@ router.post("/:nodeId", async (req, res, next) => {
                 input: { nextNode: nodeId + 1 }, // Or determine dynamically from AI response
                 options: [], // Or determine dynamically from AI response
                 type: "END CHUNK",
-                wholeDialogue: dialogue
+                wholeDialogue: dialogue,
+                generationId: generationId
             };
 
             console.log(`[STEP 6: NODE.JS] Writing final END CHUNK...`);
@@ -683,6 +700,7 @@ async function processSentence(sentence, nodeData, isFirstChunk) {
         options: nodeData.options || [],
         type: chunkType,
         wholeDialogue: nodeData.wholeDialogue,
+        generationId: nodeData.generationId,
         error: audioError ? `Audio generation failed: ${audioError.message || audioError}` : null
     };
 }

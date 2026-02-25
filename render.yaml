@@ -1,28 +1,38 @@
 services:
-  # Python Backend Service
+  # 1. AI Negotiation Python Backend
   - type: web
-    name: ai-negotiator-api
+    name: ai-backend
     env: python
+    region: ohio
+    plan: free
     rootDir: ai_backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT ai_negotiator_api_cors:app
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "gunicorn ai_negotiator_api_cors:app --bind 0.0.0.0:10000"
     envVars:
       - key: PYTHON_VERSION
-        value: 3.9.13
-      - key: PORT
-        value: 10000
-    plan: free
+        value: 3.11.0
+      - key: FLASK_ENV
+        value: production
+      # REMINDER: OPENAI_API_KEY must be added manually in the Render Dashboard
 
-  # Node.js Frontend/Middleware Service
+  # 2. Virtual Agent Node.js Frontend 
   - type: web
-    name: virtual-agent-frontend
+    name: virtual-agent-ui
     env: node
+    region: ohio
+    plan: free
     rootDir: integrated_virtual_agent
-    buildCommand: rm -rf node_modules package-lock.json && npm install
-    startCommand: node server.js
+    # Force a clean install to avoid Architecture mismatch (Mac vs Linux binaries)
+    buildCommand: "rm -rf node_modules package-lock.json && npm install"
+    startCommand: "npm start"
     envVars:
       - key: NODE_VERSION
-        value: 20.0.0
-      - key: PORT
-        value: 3000
-    plan: free
+        value: ~18.0.0
+      - key: AI_NEGOTIATOR_HOST
+        # Automatically connect to the internal service name of the backend
+        fromService:
+          type: web
+          name: ai-backend
+          property: host
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      # REMINDER: OPENAI_API_KEY must be added manually in the Render Dashboard
